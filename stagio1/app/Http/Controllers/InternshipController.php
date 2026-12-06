@@ -12,7 +12,7 @@ class InternshipController extends Controller
         // جلب العروض المفتوحة مع علاقات الشركة والمهارات
         $query = InternshipOffer::with(['company', 'skills'])->where('status', 'open');
 
-        // البحث بالعنوان (Title) - مهم جداً لعمل البحث
+        // البحث بالعنوان (Title) 
         if ($request->filled('title')) {
             $query->where('title', 'like', '%' . $request->title . '%');
         }
@@ -27,7 +27,7 @@ class InternshipController extends Controller
             $query->where('internship_type', $request->internship_type);
         }
 
-        // الفلترة بالمهارات (علاقة Many-to-Many)
+        // الفلترة بالمهارات 
         if ($request->filled('skill_id')) {
             $query->whereHas('skills', function($q) use ($request) {
                 $q->where('skills.id', $request->skill_id);

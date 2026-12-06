@@ -16,7 +16,6 @@
         <a href="#" @click.prevent="currentSection = 'applicants'" :class="['menu-item-glitz', { active: currentSection === 'applicants' }]">
           <ion-icon name="document-text-outline"></ion-icon> 
           <span>Candidats</span>
-          <!-- نفس طريقة ADMIN: عرض عدد المتقدمين الجدد (pending) -->
           <span v-if="pendingApplicantsCount > 0" class="badge">{{ pendingApplicantsCount }}</span>
         </a>
         <a href="#" @click.prevent="currentSection = 'profile'" :class="['menu-item-glitz', { active: currentSection === 'profile' }]">
@@ -33,6 +32,7 @@
 
     <main class="main-content-glitz">
       
+      <!-- ==================== DASHBOARD / OVERVIEW SECTION ==================== -->
       <div v-if="currentSection === 'dashboard'" class="animate-fade">
         <header class="top-bar-glitz d-flex justify-content-between align-items-center mb-5 p-4 rounded-4 shadow-sm bg-white-glass">
           <div>
@@ -44,6 +44,7 @@
           </button>
         </header>
 
+        <!-- Stats Cards -->
         <div class="row g-4 mb-5">
           <div v-for="stat in stats" :key="stat.label" class="col-md-4">
             <div class="stat-card-modern shadow-sm border-gold-soft h-100">
@@ -56,6 +57,7 @@
           </div>
         </div>
 
+        <!-- Recent Applications Table with Skill Matching -->
         <div class="d-flex justify-content-between align-items-center mb-3 px-2">
             <h5 class="fw-bold text-brown m-0"><ion-icon name="sparkles" class="text-gold me-2"></ion-icon> Recent Applications</h5>
             <button @click="currentSection = 'applicants'" class="btn-view-all">
@@ -70,6 +72,7 @@
                 <tr>
                   <th>Student Name</th>
                   <th>Offer</th>
+                  <th>Skills Match Rate</th>
                   <th>Status</th>
                   <th class="text-center">Action</th>
                 </tr>
@@ -78,12 +81,31 @@
                 <tr v-for="app in applicants.slice(0, 5)" :key="app.id" class="hover-row">
                   <td class="fw-bold text-brown">{{ app.student_name }}</td>
                   <td><span class="badge-role-pill">{{ app.internship_title }}</span></td>
+                  <td>
+                    <div class="progress-glitz-mini" v-if="app.match_rate">
+                      <div class="progress-bar-fill" :style="{ width: app.match_rate + '%' }"></div>
+                      <span class="x-small">{{ app.match_rate }}%</span>
+                    </div>
+                    <span v-else class="text-muted small">N/A</span>
+                  </td>
                   <td><span :class="['status-pill', app.status?.toLowerCase()]">{{ app.status }}</span></td>
                   <td class="text-center">
-                    <button @click="viewProfile(app)" class="btn-action-circle shadow-sm">
-                      <ion-icon name="eye-outline"></ion-icon>
-                    </button>
+                    <div class="d-flex gap-2 justify-content-center">
+                      <button @click="viewProfile(app)" class="btn-action-circle shadow-sm" title="View Details">
+                        <ion-icon name="eye-outline"></ion-icon>
+                      </button>
+                      <button 
+                        v-if="app.is_validated && app.convention_url" 
+                        @click="downloadConvention(app.id)" 
+                        class="btn-action-circle btn-download-convention" 
+                        title="Download Convention">
+                        <ion-icon name="download-outline"></ion-icon>
+                      </button>
+                    </div>
                   </td>
+                </tr>
+                <tr v-if="applicants.slice(0, 5).length === 0">
+                  <td colspan="5" class="text-center text-muted py-4">No applications yet</td>
                 </tr>
               </tbody>
             </table>
@@ -91,8 +113,11 @@
         </div>
       </div>
 
+      <!-- ==================== APPLICANTS SECTION ==================== -->
       <div v-if="currentSection === 'applicants'" class="animate-fade">
-         <h3 class="fw-bold text-brown mb-4">All Applications</h3>
+         <div class="d-flex justify-content-between align-items-center mb-4">
+           <h3 class="fw-bold text-brown mb-0">All Applications</h3>
+         </div>
          <div class="card border-0 shadow-sm rounded-4 bg-white-glass p-4">
             <table class="table align-middle table-glitz">
                 <thead>
@@ -116,9 +141,18 @@
                     </td>
                     <td><span :class="['status-pill', app.status?.toLowerCase()]">{{ app.status }}</span></td>
                     <td class="text-center">
-                      <button @click="viewProfile(app)" class="btn-action-circle">
-                        <ion-icon name="eye-outline"></ion-icon>
-                      </button>
+                      <div class="d-flex gap-2 justify-content-center">
+                        <button @click="viewProfile(app)" class="btn-action-circle" title="View Details">
+                          <ion-icon name="eye-outline"></ion-icon>
+                        </button>
+                        <button 
+                          v-if="app.is_validated && app.convention_url" 
+                          @click="downloadConvention(app.id)" 
+                          class="btn-action-circle btn-download-convention" 
+                          title="Download Convention">
+                          <ion-icon name="download-outline"></ion-icon>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -126,8 +160,14 @@
          </div>
       </div>
 
+      <!-- ==================== MY OFFERS SECTION ==================== -->
       <div v-if="currentSection === 'offers'" class="animate-fade">
-        <h3 class="fw-bold text-brown mb-4">Manage Your Offers</h3>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h3 class="fw-bold text-brown mb-0">Manage Your Offers</h3>
+          <button class="btn-premium-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#internshipModal" @click="prepareAdd">
+            <ion-icon name="add-circle-outline"></ion-icon> POST NEW OFFER
+          </button>
+        </div>
         <div class="offers-grid">
           <div v-for="offer in myOffers" :key="offer.id" class="offer-card-modern shadow-sm bg-white-glass">
             <div class="offer-icon-box shadow-sm">{{ offer.internship_type?.charAt(0) }}</div>
@@ -143,9 +183,13 @@
               </div>
             </div>
           </div>
+          <div v-if="myOffers.length === 0" class="text-center text-muted py-5">
+            No offers created yet. Click "POST NEW OFFER" to get started.
+          </div>
         </div>
       </div>
 
+      <!-- ==================== COMPANY PROFILE SECTION ==================== -->
       <div v-if="currentSection === 'profile'" class="animate-fade">
         <h3 class="fw-bold text-brown mb-4">Company Profile</h3>
         <div class="card border-0 shadow-sm rounded-4 bg-white-glass p-5">
@@ -158,7 +202,7 @@
                           <button v-if="isEditModeProfile" type="button" class="remove-logo-btn" @click="removeLogo">×</button>
                        </div>
                        <div v-else class="logo-placeholder">
-                          <ion-icon name="business-outline" style="font-size: 48px;"></ion-icon>
+                          <ion-icon name="business-outline" style="font-size: 36px;"></ion-icon>
                           <span>Company Logo</span>
                        </div>
                        <label v-if="isEditModeProfile" class="upload-logo-btn">
@@ -344,7 +388,7 @@
                 </h3>
                 <p class="text-muted-custom small">Academic projects, certifications, or achievements</p>
                 <div class="projects-content-custom">
-                  <p v-if="selectedStudent.projects">{{ selectedStudent.projects }}</p>
+                  <p v-if="selectedStudent.projects && selectedStudent.projects !== ''">{{ selectedStudent.projects }}</p>
                   <p v-else class="no-data-custom">No projects or certifications added</p>
                 </div>
               </div>
@@ -396,11 +440,17 @@
 
           <!-- Action Buttons -->
           <div class="cv-actions-custom">
-            <button @click="updateStatus(selectedStudent.id, 'accepted')" class="cv-btn-accept-custom">
+            <button @click="updateStatus(selectedStudent.id, 'accepted')" class="cv-btn-accept-custom" :disabled="selectedStudent.status === 'accepted'">
               <ion-icon name="checkmark-outline"></ion-icon> Accept Student
             </button>
-            <button @click="updateStatus(selectedStudent.id, 'rejected')" class="cv-btn-reject-custom">
+            <button @click="updateStatus(selectedStudent.id, 'rejected')" class="cv-btn-reject-custom" :disabled="selectedStudent.status === 'rejected'">
               <ion-icon name="close-outline"></ion-icon> Reject Student
+            </button>
+            <button 
+              v-if="selectedStudent.is_validated && selectedStudent.convention_url" 
+              @click="downloadConvention(selectedStudent.id)" 
+              class="cv-btn-download-custom">
+              <ion-icon name="document-text-outline"></ion-icon> Download Convention
             </button>
           </div>
         </div>
@@ -430,14 +480,22 @@ const currentOfferId = ref(null);
 const saving = ref(false);
 const logoFile = ref(null);
 
-// ==================== PENDING APPLICANTS COUNT (مثل ADMIN) ====================
-// حساب عدد المتقدمين الجدد (ذو حالة pending)
+// إضافة هذه المتغيرات الجديدة للتحكم في التحديث
+let refreshInterval = null;
+
 const pendingApplicantsCount = computed(() => {
   return applicants.value.filter(app => app.status === 'pending').length;
 });
-// ============================================================================
 
-const form = reactive({ title: '', internship_type: 'Programming', description: '', wilaya: '', start_date: '', end_date: '', skills: [] });
+const form = reactive({ 
+  title: '', 
+  internship_type: 'Programming', 
+  description: '', 
+  wilaya: '', 
+  start_date: '', 
+  end_date: '', 
+  skills: [] 
+});
 
 const getHeaders = () => ({ 
     headers: { 
@@ -445,13 +503,18 @@ const getHeaders = () => ({
     } 
 });
 
-// Check file extension
 const isPDFFile = (url) => {
   if (!url) return false;
   return url.toLowerCase().endsWith('.pdf');
 };
 
 const fetchData = async () => {
+  // لا تقم بتحديث البيانات أثناء تحرير البروفايل
+  if (isEditModeProfile.value) {
+    console.log('Skipping auto-refresh while editing profile');
+    return;
+  }
+  
   try {
     const token = localStorage.getItem('token');
     if (!token) {
@@ -472,10 +535,13 @@ const fetchData = async () => {
     applicants.value = a.data;
     myOffers.value = o.data;
     allSkills.value = sk.data;
-    companyProfile.value = pr.data;
+    
+    // فقط قم بتحديث البروفايل إذا لم نكن في وضع التحرير
+    if (!isEditModeProfile.value) {
+      companyProfile.value = pr.data;
+    }
     
     console.log('Applicants loaded:', applicants.value.length);
-    console.log('Pending applicants:', pendingApplicantsCount.value);
   } catch (err) { 
     console.error("Error:", err);
     if (err.response?.status === 401) {
@@ -485,11 +551,9 @@ const fetchData = async () => {
   }
 };
 
-// تحديث تلقائي كل 10 ثوانٍ
-let refreshInterval = null;
-
 onMounted(() => {
   fetchData();
+  // تحديث كل 10 ثواني
   refreshInterval = setInterval(() => {
     fetchData();
   }, 10000);
@@ -521,11 +585,14 @@ const removeLogo = () => {
 
 const enableEditMode = () => {
   isEditModeProfile.value = true;
+  console.log('Edit mode enabled - auto-refresh stopped');
 };
 
 const cancelEditMode = () => {
   isEditModeProfile.value = false;
+  // إعادة تحميل البيانات الأصلية
   fetchData();
+  console.log('Edit mode cancelled - auto-refresh resumed');
 };
 
 const updateProfile = async () => {
@@ -555,6 +622,11 @@ const updateProfile = async () => {
     
     alert("Data saved successfully!");
     isEditModeProfile.value = false;
+    
+    // إعادة تحميل جميع البيانات بعد الحفظ
+    await fetchData();
+    console.log('Profile saved - auto-refresh resumed');
+    
   } catch (err) { 
     console.error(err);
     alert("Error saving data: " + (err.response?.data?.message || err.message));
@@ -580,10 +652,66 @@ const updateStatus = async (id, status) => {
   }
 };
 
+const downloadConvention = async (applicationId) => {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Session expired. Please login again.');
+      router.push('/');
+      return;
+    }
+    
+    console.log('Downloading convention for application:', applicationId);
+    
+    const response = await fetch(`http://127.0.0.1:8000/api/company/download-convention/${applicationId}`, {
+      method: 'GET',
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/pdf'
+      }
+    });
+    
+    if (!response.ok) {
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Download failed');
+      } else {
+        const errorText = await response.text();
+        console.error('Error response:', errorText.substring(0, 200));
+        throw new Error(`Server error: ${response.status}`);
+      }
+    }
+    
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `convention_stage.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+    console.log('Download successful');
+    
+  } catch (error) {
+    console.error('Error downloading convention:', error);
+    alert('Error downloading convention: ' + error.message);
+  }
+};
+
 const prepareAdd = () => {
   isEditMode.value = false;
   currentOfferId.value = null;
-  Object.assign(form, { title: '', internship_type: 'Programming', description: '', wilaya: '', start_date: '', end_date: '', skills: [] });
+  Object.assign(form, { 
+    title: '', 
+    internship_type: 'Programming', 
+    description: '', 
+    wilaya: '', 
+    start_date: '', 
+    end_date: '', 
+    skills: [] 
+  });
 };
 
 const prepareEdit = (offer) => {
@@ -652,7 +780,6 @@ const logout = () => {
 </script>
 
 <style scoped>
-/* أنماط المهارات */
 .skills-selector-box {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -690,7 +817,6 @@ const logout = () => {
 .menu-item-glitz.active { background: #fdfaf5; color: #5a513d; }
 .menu-item-glitz:hover:not(.logout-btn) { background: #fdfaf5; color: #5a513d; }
 
-/* ==================== BADGE STYLES (نفس ADMIN) ==================== */
 .badge {
   background: #c5a059;
   color: white;
@@ -706,7 +832,6 @@ const logout = () => {
   padding: 0 6px;
 }
 
-/* ==================== BUTTONS ==================== */
 .btn-outline-gold {
   background: transparent;
   border: 1.5px solid #5a513d;
@@ -753,9 +878,20 @@ const logout = () => {
 .status-pill { padding: 4px 10px; border-radius: 50px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; }
 .status-pill.accepted { background: #e8f5e9; color: #2e7d32; }
 .status-pill.pending { background: #fef8e7; color: #c5a059; }
+.status-pill.rejected { background: #ffebee; color: #e53e3e; }
 .badge-role-pill { background: #fdfaf5; padding: 4px 10px; border-radius: 50px; font-size: 0.7rem; font-weight: 600; color: #5a513d; border: 1px solid #f3eee1; }
 .btn-action-circle { width: 32px; height: 32px; border-radius: 50%; border: none; background: #fdfaf5; color: #5a513d; cursor: pointer; transition: 0.2s; }
 .btn-action-circle:hover { background: #c5a059; color: white; }
+
+/* Download Convention Button Style */
+.btn-download-convention {
+  background: #2e7d32 !important;
+  color: white !important;
+}
+.btn-download-convention:hover {
+  background: #1b5e20 !important;
+  transform: translateY(-2px);
+}
 
 .offers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
 .offer-card-modern { padding: 1.5rem; border-radius: 20px; border: 1px solid #f3eee1; background: white; transition: 0.2s; }
@@ -780,6 +916,88 @@ const logout = () => {
 .text-brown { color: #5a513d; }
 .text-gold { color: #c5a059; }
 .text-success { color: #2e7d32; }
+
+/* Company Logo Styles - SMALLER LOGO */
+.logo-upload-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.company-logo-preview {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid #f3eee1;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.logo-placeholder {
+  width: 80px;
+  height: 80px;
+  background: #fdfaf5;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #f3eee1;
+  color: #a0957f;
+  font-size: 12px;
+}
+
+.logo-placeholder ion-icon {
+  font-size: 28px !important;
+  margin-bottom: 4px;
+}
+
+.remove-logo-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  background: #e53e3e;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: 0.2s;
+}
+
+.remove-logo-btn:hover {
+  background: #c53030;
+  transform: scale(1.05);
+}
+
+.logo-preview {
+  position: relative;
+  display: inline-block;
+}
+
+.upload-logo-btn {
+  background: #fdfaf5;
+  border: 1px solid #f3eee1;
+  padding: 6px 16px;
+  border-radius: 50px;
+  font-size: 12px;
+  color: #5a513d;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: 0.2s;
+}
+
+.upload-logo-btn:hover {
+  background: #f3eee1;
+}
 
 /* ==================== Student CV Display Styles ==================== */
 .cv-full-modal {
@@ -1117,7 +1335,7 @@ const logout = () => {
   border-top: 1px solid #f3eee1;
 }
 
-.cv-btn-accept-custom, .cv-btn-reject-custom {
+.cv-btn-accept-custom, .cv-btn-reject-custom, .cv-btn-download-custom {
   flex: 1;
   padding: 10px;
   border-radius: 30px;
@@ -1136,9 +1354,14 @@ const logout = () => {
   color: white;
 }
 
-.cv-btn-accept-custom:hover {
+.cv-btn-accept-custom:hover:not(:disabled) {
   background: #1b5e20;
   transform: translateY(-2px);
+}
+
+.cv-btn-accept-custom:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .cv-btn-reject-custom {
@@ -1147,10 +1370,26 @@ const logout = () => {
   border: 1px solid #ffcdd2;
 }
 
-.cv-btn-reject-custom:hover {
+.cv-btn-reject-custom:hover:not(:disabled) {
   background: #ffebee;
   transform: translateY(-2px);
 }
+
+.cv-btn-reject-custom:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cv-btn-download-custom {
+  background: #1976d2;
+  color: white;
+}
+
+.cv-btn-download-custom:hover {
+  background: #0d47a1;
+  transform: translateY(-2px);
+}
+
 .text-muted-custom {color: #a0957f;}
 .mt-4 {margin-top: 1.5rem;}
 .small { font-size: 0.75rem;}

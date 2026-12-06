@@ -40,12 +40,7 @@
                   >
                 </div>
                 
-                <div class="mb-2 d-flex justify-content-between align-items-center">
-                  <div class="form-check">
-                    <input type="checkbox" class="form-check-input sm-check" id="rememberMe">
-                    <label class="form-check-label text-muted x-small" for="rememberMe">Remember me</label>
-                  </div>
-                </div>
+                
 
                 <button type="submit" class="btn btn-auth w-100 py-1 fs-6" :disabled="loading">
                   <span v-if="loading" class="spinner-border spinner-border-sm me-1"></span>

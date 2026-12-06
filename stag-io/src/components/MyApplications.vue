@@ -37,6 +37,17 @@
             <span>Reason: {{ app.rejection_reason }}</span>
           </div>
 
+          <!-- 🗑️ زر سحب الطلب - يظهر فقط للطلبات pending أو accepted (لم يتم توثيقها بعد) -->
+          <button 
+            v-if="app.status === 'pending' || app.status === 'accepted'" 
+            @click="withdrawApplication(app.id)" 
+            class="btn-withdraw"
+            :disabled="withdrawingId === app.id"
+          >
+            <ion-icon name="arrow-undo-outline"></ion-icon>
+            {{ withdrawingId === app.id ? 'Withdrawing...' : 'Withdraw Application' }}
+          </button>
+
           <!-- زر تحميل الاتفاقية - يظهر فقط عند قبول الطالب وتوثيقه -->
           <button 
             v-if="app.status === 'validated' && app.has_convention" 
@@ -68,6 +79,7 @@ import axios from 'axios';
 
 const applications = ref([]);
 const loading = ref(true);
+const withdrawingId = ref(null);
 
 const getConfig = () => ({
   headers: { 
@@ -93,6 +105,33 @@ const fetchMyApplications = async () => {
   }
 };
 
+// 🗑️ دالة سحب الطلب
+const withdrawApplication = async (applicationId) => {
+  if (!confirm('Are you sure you want to withdraw this application? This action cannot be undone.')) {
+    return;
+  }
+  
+  withdrawingId.value = applicationId;
+  try {
+    const response = await axios.delete(
+      `http://127.0.0.1:8000/api/student/applications/${applicationId}/withdraw`,
+      getConfig()
+    );
+    
+    if (response.data.success) {
+      alert('Application withdrawn successfully!');
+      await fetchMyApplications(); // Refresh the list
+    } else {
+      alert('Error: ' + (response.data.message || 'Failed to withdraw application'));
+    }
+  } catch (error) {
+    console.error('Error withdrawing application:', error);
+    alert('Error: ' + (error.response?.data?.message || error.message));
+  } finally {
+    withdrawingId.value = null;
+  }
+};
+
 const downloadConvention = async (applicationId) => {
   try {
     const token = localStorage.getItem('token');
@@ -115,7 +154,6 @@ const downloadConvention = async (applicationId) => {
       throw new Error(errorData.message || 'Download failed');
     }
     
-    // Get file as blob
     const blob = await response.blob();
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -130,7 +168,7 @@ const downloadConvention = async (applicationId) => {
     
   } catch (error) {
     console.error('Error downloading convention:', error);
-    alert('❌ ' + error.message);
+    alert('Error downloading: ' + error.message);
   }
 };
 
@@ -244,7 +282,7 @@ onMounted(() => {
 
 .applied-date {
   font-size: 0.7rem;
-  color: #c5a059;
+  color: #7a6b50;
   margin-top: 5px;
   display: block;
 }
@@ -270,7 +308,7 @@ onMounted(() => {
 /* Status Colors */
 .status-badge.pending { 
   background: rgba(255, 152, 0, 0.12); 
-  color: #f39c12; 
+  color: #7a6b50; 
 }
 
 .status-badge.accepted { 
@@ -288,7 +326,7 @@ onMounted(() => {
   color: #27ae60; 
 }
 
-/* ✅ سبب الرفض - جديد */
+/* ✅ سبب الرفض */
 .rejection-reason {
   display: inline-flex;
   align-items: center;
@@ -312,7 +350,33 @@ onMounted(() => {
   word-break: break-word;
 }
 
-/* Button */
+/* 🗑️ زر سحب الطلب - جديد */
+.btn-withdraw { 
+  background: linear-gradient(135deg, #7a6b50, #897c63);
+  color: white; 
+  border: none; 
+  border-radius: 10px; 
+  padding: 10px 20px; 
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-withdraw:hover:not(:disabled) {
+  background: linear-gradient(135deg, #7a6b50, #7a6b50);
+  transform: scale(1.02);
+}
+
+.btn-withdraw:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Button Download Convention */
 .btn-doc { 
   background: linear-gradient(135deg, #5a513d, #7a6b50);
   color: white; 
@@ -339,8 +403,8 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 8px 15px;
-  background: #fff3e0;
-  color: #ed6c02;
+  background: #d3c596;
+  color: #f7f5f2;
   border-radius: 50px;
   font-size: 0.75rem;
   font-weight: 600;
@@ -365,7 +429,7 @@ onMounted(() => {
 .browse-link {
   display: inline-block;
   margin-top: 15px;
-  color: #c5a059;
+  color: #7a6b50;
   text-decoration: none;
   font-weight: 600;
 }
@@ -385,7 +449,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   margin-top: 40px; 
-  color: #bfa77a; 
+  color: #c2af9b; 
   text-decoration: none; 
   font-weight: bold;
   font-size: 1rem;

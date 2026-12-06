@@ -11,6 +11,7 @@ class CompanyProfile extends Model
     protected $fillable = [
         'user_id', 
         'company_name', 
+        'registration_number', 
         'description', 
         'website', 
         'location',

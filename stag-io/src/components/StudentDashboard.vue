@@ -15,8 +15,7 @@ const selectedWilaya = ref('');
 const selectedType = ref('');
 const selectedSkill = ref('');
 
-const wilayas = ['Constantine', 'Algiers', 'Oran', 'Sétif', 'Annaba'];
-
+const wilayas = ['Adrar','Alger','Annaba','Aïn Defla','Aïn Témouchent','Batna','Béchar','Béjaïa','Biskra','Blida','Bouira','Boumerdès','Chlef','Constantine','Djelfa','El Bayadh','El Tarf','Ghardaïa','Guelma','Illizi','Jijel','Khenchela','Laghouat','Mila','Mostaganem',"M'Sila",'Naâma','Oran','Ouargla','Oum El Bouaghi','Relizane','Saïda','Sétif','Sidi Bel Abbès','Skikda','Souk Ahras','Tamanrasset','Tébessa','Tiaret','Tindouf','Tipaza','Tissemsilt','Tizi Ouzou','Tlemcen'];
 const config = { 
   headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } 
 };
@@ -130,14 +129,7 @@ const logout = () => {
               <option v-for="city in wilayas" :key="city" :value="city">{{ city }}</option>
             </select>
           </div>
-          <div class="col-md-4">
-            <select v-model="selectedType" class="form-select filter-select">
-              <option value="">All Types</option>
-              <option value="PFE">PFE</option>
-              <option value="Classic">Classic Internship</option>
-              <option value="Summer">Summer Internship</option>
-            </select>
-          </div>
+         
           <div class="col-md-4">
             <select v-model="selectedSkill" class="form-select filter-select">
               <option value="">All Skills</option>

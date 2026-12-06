@@ -23,7 +23,7 @@ class AuthController extends Controller
         if (!$user || !Hash::check($fields['password'], $user->password)) {
             return response([
                 'status' => 'error',
-                'message' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة'
+                'message' => 'Email or password is incorrect'
             ], 401);
         }
 
@@ -38,43 +38,77 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        $fields = $request->validate([
+        $role = trim(strtolower($request->role));
+        
+        // ✅ التحقق حسب نوع المستخدم
+        if ($role === 'company') {
+            // الشركة: التحقق من الاسم والبريد الإلكتروني
+            $existingUserByName = User::where('name', $request->name)->first();
+            $existingUserByEmail = User::where('email', $request->email)->first();
+            
+            if ($existingUserByName) {
+                return response()->json([
+                    'message' => 'This name is already taken. Please use a different name.'
+                ], 422);
+            }
+            
+            if ($existingUserByEmail) {
+                return response()->json([
+                    'message' => 'This email address is already registered. Please login instead.'
+                ], 422);
+            }
+        } else if ($role === 'student') {
+            // الطالب: التحقق من البريد الإلكتروني فقط
+            $existingUserByEmail = User::where('email', $request->email)->first();
+            
+            if ($existingUserByEmail) {
+                return response()->json([
+                    'message' => 'This email address is already registered. Please login instead.'
+                ], 422);
+            }
+        }
+        
+        $rules = [
             'name' => 'required|string',
-            'email' => 'required|string|unique:users,email',
+            'email' => 'required|string|email|unique:users,email',
             'password' => 'required|string|confirmed',
             'role' => 'required|string|in:student,company'
+        ];
+        
+        // إذا كان الدور company، أضف التحقق على registration_number
+        if ($request->role === 'company') {
+            $rules['registration_number'] = [
+                'required',
+                'string',
+                'regex:/^\d{15}$|^\d{20}$/',
+                'unique:company_profiles,registration_number',
+                function ($attribute, $value, $fail) {
+                    $firstTwoDigits = substr($value, 0, 2);
+                    $validWilayas = array_map(function($num) {
+                        return str_pad($num, 2, '0', STR_PAD_LEFT);
+                    }, range(1, 58));
+                    
+                    if (!in_array($firstTwoDigits, $validWilayas)) {
+                        $fail('Invalid commercial registration number. Must start with a valid wilaya code (01-58).');
+                    }
+                },
+            ];
+        }
+        
+        $fields = $request->validate($rules, [
+            'registration_number.required' => 'Commercial registration number is required for companies',
+            'registration_number.regex' => 'NIF must be 15 or 20 digits',
+            'registration_number.unique' => 'This commercial registration number is already registered in the system.',
+            'email.unique' => 'This email address is already registered. Please login instead.',
         ]);
 
         // ✅ التحقق من البريد حسب نوع المستخدم
-        $role = trim(strtolower($fields['role']));
         $email = strtolower($fields['email']);
         
         if ($role === 'student') {
             // الطالب: يجب أن يكون بريداً جامعياً
             $allowedDomains = [
-                'univ.dz',
-                'usthb.dz',
-                'umc.edu.dz',
-                'univ-constantine.dz',
-                'univ-setif.dz',
-                'univ-oran.dz',
-                'univ-annaba.dz',
-                'univ-blida.dz',
-                'univ-tiziouzou.dz',
-                'univ-bejaia.dz',
-                'univ-tlemcen.dz',
-                'univ-saida.dz',
-                'univ-mascara.dz',
-                'univ-mosta.dz',
-                'univ-chlef.dz',
-                'univ-relizane.dz',
-                'univ-batna.dz',
-                'univ-khenchela.dz',
-                'univ-ouargla.dz',
-                'univ-adrar.dz',
-                'univ-ghardaia.dz',
-                'educa.dz',
-                'edu.dz'
+                'univ.dz'
             ];
             
             $isValidUniversityEmail = false;
@@ -87,7 +121,7 @@ class AuthController extends Controller
             
             if (!$isValidUniversityEmail) {
                 return response()->json([
-                    'message' => 'يجب استخدام بريد إلكتروني جامعي صالح للتسجيل كطالب (مثال: name@univ.dz)'
+                    'message' => 'Students must use a university email address (name@univ.dz)'
                 ], 422);
             }
         }
@@ -96,7 +130,7 @@ class AuthController extends Controller
         if ($role === 'company') {
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return response()->json([
-                    'message' => 'يرجى إدخال بريد إلكتروني صحيح'
+                    'message' => 'Please enter a valid email address'
                 ], 422);
             }
         }
@@ -114,8 +148,9 @@ class AuthController extends Controller
             CompanyProfile::create([
                 'user_id' => $user->id,
                 'company_name' => $user->name,
+                'registration_number' => $fields['registration_number'],
                 'location' => 'Constantine',
-                'description' => 'Welcome to our company profile.'
+                'description' => ''
             ]);
         }
         
@@ -140,6 +175,6 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
-        return response(['message' => 'تم تسجيل الخروج بنجاح'], 200);
+        return response(['message' => 'Logged out successfully'], 200);
     }
 }

@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class Admin extends Model
 {
-    // ✅ تحديد اسم الجدول صراحة
     protected $table = 'admin';
     
     protected $fillable = [

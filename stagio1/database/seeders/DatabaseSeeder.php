@@ -16,6 +16,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
 {
     $skills = ['Java', 'Python', 'React', 'Excel', 'JavaScript', 'PHP', 'Laravel'];
+    $this->call([
+        SkillSeeder::class,
+    ]);
     
     foreach ($skills as $skill) {
         \App\Models\Skill::create(['name' => $skill]);

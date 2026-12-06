@@ -10,9 +10,10 @@ use App\Models\Convention;
 use App\Models\CompanyProfile;
 use App\Models\StudentProfile;
 use Illuminate\Http\Request;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Adapters\PdfGeneratorAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\States\ValidatedState;
 
 class AdminController extends Controller
 {
@@ -33,7 +34,7 @@ class AdminController extends Controller
             'validated_count' => $validatedCount,
             'total_students' => $totalStudents,
             'active_companies' => $activeCompanies,
-            'active_offers' => $activeOffers,
+            'active_offers' => $activeOffers
         ]);
     }
 
@@ -158,7 +159,7 @@ class AdminController extends Controller
     {
         try {
             DB::beginTransaction();
-            
+
             $application = Application::with(['student.user', 'offer.company'])
                 ->where('status', 'accepted')
                 ->findOrFail($id);
@@ -195,13 +196,14 @@ class AdminController extends Controller
     {
         try {
             DB::beginTransaction();
-            
+
             $application = Application::with(['student.user', 'offer.company'])
                 ->where('status', 'accepted')
                 ->findOrFail($applicationId);
 
             // التحقق من عدم وجود تدريب مسجل مسبقاً
             $existingInternship = Internship::where('application_id', $application->id)->first();
+
             if ($existingInternship && $existingInternship->validated_by_admin) {
                 return response()->json([
                     'success' => false,
@@ -246,15 +248,35 @@ class AdminController extends Controller
 
             // إنشاء مجلد
             $pdfDirectory = storage_path('app/public/conventions');
+
             if (!file_exists($pdfDirectory)) {
                 mkdir($pdfDirectory, 0777, true);
             }
 
-            // توليد PDF
-            $pdf = Pdf::loadView('pdf.convention', $data);
+
+
+
+
+
+
+
+
+
+
+            
+
+            // توليد PDF باستخدام Adapter Pattern
+            $pdfGenerator = new PdfGeneratorAdapter();
+
+            $pdfContent = $pdfGenerator->generate(
+                'pdf.convention',
+                $data
+            );
+
             $fileName = 'convention_stage_' . $internship->id . '_' . time() . '.pdf';
             $filePath = 'conventions/' . $fileName;
-            Storage::disk('public')->put($filePath, $pdf->output());
+
+            Storage::disk('public')->put($filePath, $pdfContent);
 
             // حفظ في convention
             Convention::updateOrCreate(
@@ -263,7 +285,7 @@ class AdminController extends Controller
             );
 
             // تحديث حالة الطلب
-            $application->update(['status' => 'validated']);
+            $application->changeState(new ValidatedState());
 
             DB::commit();
 
@@ -290,28 +312,28 @@ class AdminController extends Controller
     {
         try {
             $convention = Convention::where('internship_id', $internshipId)->first();
-            
+
             if (!$convention || !$convention->agreement_pdf) {
                 return response()->json([
                     'success' => false,
                     'message' => 'File not found for internship ID: ' . $internshipId
                 ], 404);
             }
-            
+
             $filePath = storage_path('app/public/' . $convention->agreement_pdf);
-            
+
             if (!file_exists($filePath)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'File does not exist at path: ' . $filePath
                 ], 404);
             }
-            
+
             return response()->download($filePath, 'convention_stage.pdf', [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'attachment; filename="convention_stage_' . $internshipId . '.pdf"'
             ]);
-            
+
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -327,10 +349,10 @@ class AdminController extends Controller
     {
         try {
             DB::beginTransaction();
-            
+
             $application = Application::with(['student.user', 'offer.company'])
                 ->findOrFail($applicationId);
-            
+
             // التحقق من أن الطلب مقبول من الشركة
             if ($application->status !== 'accepted') {
                 return response()->json([
@@ -338,21 +360,21 @@ class AdminController extends Controller
                     'message' => 'This application must be accepted by the company first. Current status: ' . $application->status
                 ], 400);
             }
-            
+
             // تحديث حالة الطلب إلى rejected
             $application->status = 'rejected';
             $application->rejection_reason = $request->rejection_reason;
             $application->rejected_by_admin = true;
             $application->rejected_at = now();
             $application->save();
-            
+
             DB::commit();
-            
+
             return response()->json([
                 'success' => true,
                 'message' => 'Application rejected successfully!'
             ]);
-            
+
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -372,17 +394,17 @@ class AdminController extends Controller
             ->where('rejected_by_admin', true)
             ->orderBy('rejected_at', 'desc')
             ->get();
-        
+
         if ($applications->isEmpty()) {
             return response()->json([]);
         }
-        
+
         $result = $applications->map(function($app) {
             $student = $app->student;
             $user = $student ? $student->user : null;
             $offer = $app->offer;
             $company = $offer ? $offer->company : null;
-            
+
             return [
                 'id' => $app->id,
                 'application_id' => $app->id,
@@ -404,7 +426,7 @@ class AdminController extends Controller
                 'rejection_reason' => $app->rejection_reason,
             ];
         });
-    
+
         return response()->json($result);
     }
 }

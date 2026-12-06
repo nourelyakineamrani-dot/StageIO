@@ -181,9 +181,17 @@
                 <td>{{ item.offer_title }}</td>
                 <td>{{ formatDate(item.validation_date) }}</td>
                 <td>
-                  <button v-if="item.has_documents" @click="downloadConvention(item.id)" class="btn-download">
-                    <ion-icon name="download-outline"></ion-icon> Download PDF
-                  </button>
+                  <template v-if="item.has_documents">
+                    <button @click="downloadConvention(item.id, 'pdf')" class="btn-download">
+                      <ion-icon name="download-outline"></ion-icon> PDF
+                    </button>
+                    <button @click="downloadConvention(item.id, 'png')" class="btn-download">
+                      <ion-icon name="download-outline"></ion-icon> PNG
+                    </button>
+                    <button @click="downloadConvention(item.id, 'docx')" class="btn-download">
+                      <ion-icon name="download-outline"></ion-icon> Word
+                    </button>
+                  </template>
                   <span v-else class="no-cv">Not available</span>
                 </td>
               </tr>
@@ -250,10 +258,7 @@
                   <div class="detail-row"><span class="detail-label">University:</span><span class="detail-value">{{ selectedItem?.student_university }}</span></div>
                   <div class="detail-row"><span class="detail-label">Speciality:</span><span class="detail-value">{{ selectedItem?.student_speciality }}</span></div>
                   <div class="detail-row"><span class="detail-label">Level:</span><span class="detail-value">{{ selectedItem?.student_level || 'N/A' }}</span></div>
-                  <div class="detail-row" v-if="selectedItem?.cv_url">
-                    <span class="detail-label">Student CV:</span>
-                    <button @click="viewCV(selectedItem.cv_url)" class="btn-view-cv"><ion-icon name="document-attach-outline"></ion-icon> View CV</button>
-                  </div>
+            
                 </div>
               </div>
               <div class="details-card">
@@ -495,7 +500,7 @@ const validateAndGenerate = async (applicationId) => {
   }
 };
 
-const downloadConvention = async (internshipId) => {
+const downloadConvention = async (internshipId, format = 'pdf') => {
   try {
     const token = getToken();
     if (!token) {
@@ -503,27 +508,55 @@ const downloadConvention = async (internshipId) => {
       logout();
       return;
     }
-    
-    const response = await fetch(`http://127.0.0.1:8000/api/admin/download-convention/${internshipId}`, {
-      method: 'GET',
-      headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/pdf' }
-    });
-    
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || 'Download failed');
+
+    const mimeTypes = {
+      pdf: 'application/pdf',
+      png: 'image/png',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    };
+
+    const extensions = {
+      pdf: 'pdf',
+      png: 'png',
+      docx: 'docx'
+    };
+
+    if (!mimeTypes[format]) {
+      throw new Error('Unsupported convention format');
     }
-    
+
+    const response = await fetch(
+      `http://127.0.0.1:8000/api/internships/${internshipId}/convention/export?format=${format}`,
+      {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': mimeTypes[format]
+        }
+      }
+    );
+
+    if (!response.ok) {
+      let errorMessage = 'Download failed';
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.message || errorMessage;
+      } catch (_) {
+        // Keep the default message when the server response is not JSON.
+      }
+      throw new Error(errorMessage);
+    }
+
     const blob = await response.blob();
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `convention_stage_${internshipId}.pdf`;
+    link.download = `convention_stage_${internshipId}.${extensions[format]}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-    console.log('PDF downloaded successfully');
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    console.log(`${format.toUpperCase()} convention downloaded successfully`);
   } catch (error) {
     console.error('Error downloading:', error);
     alert('Error downloading file: ' + error.message);
