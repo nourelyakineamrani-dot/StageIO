@@ -11,43 +11,43 @@ class StudentCVBuilder
         $this->attributes = $existingData;
     }
 
-    public function withUniversity($value): self
+    public function withUniversity(mixed $value): self
     {
         $this->attributes['university'] = $value;
         return $this;
     }
 
-    public function withSpeciality($value): self
+    public function withSpeciality(mixed $value): self
     {
         $this->attributes['speciality'] = $value;
         return $this;
     }
 
-    public function withLevel($value): self
+    public function withLevel(mixed $value): self
     {
         $this->attributes['level'] = $value;
         return $this;
     }
 
-    public function withPhone($value): self
+    public function withPhone(mixed $value): self
     {
         $this->attributes['phone'] = $value;
         return $this;
     }
 
-    public function withGithubLink($value): self
+    public function withGithubLink(mixed $value): self
     {
         $this->attributes['github_link'] = $value;
         return $this;
     }
 
-    public function withPortfolioLink($value): self
+    public function withPortfolioLink(mixed $value): self
     {
         $this->attributes['portfolio_link'] = $value;
         return $this;
     }
 
-    public function withProjects($value): self
+    public function withProjects(mixed $value): self
     {
         $this->attributes['projects'] = $value;
         return $this;
@@ -58,4 +58,3 @@ class StudentCVBuilder
         return $this->attributes;
     }
 }
-

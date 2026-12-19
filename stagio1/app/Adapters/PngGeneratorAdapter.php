@@ -1,22 +1,38 @@
 <?php
+
 namespace App\Adapters;
+
 use Barryvdh\DomPDF\Facade\Pdf;
-use Imagick;
-use RuntimeException;
-class PngGeneratorAdapter implements ConventionGeneratorInterface {
-    public function generate(string $view, array $data): string {
-        if (!extension_loaded('imagick')) {
-            throw new RuntimeException('Enable PHP Imagick and PDF/Ghostscript support to export PNG.');
-        }
-        $pdfContent = Pdf::loadView($view, $data)->output();
-        $image = new Imagick();
-        $image->setResolution(180, 180);
-        $image->readImageBlob($pdfContent);
+use Symfony\Component\HttpFoundation\Response;
+
+class PngGeneratorAdapter implements ConventionDocumentAdapter
+{
+    public function generate(array $data): Response
+    {
+        $pdf = Pdf::loadView('conventions.template', [
+            'convention' => $data
+        ]);
+
+        $image = new \Imagick();
+
+        $image->setResolution(150, 150);
+        $image->readImageBlob($pdf->output());
+
         $image->setIteratorIndex(0);
         $image->setImageFormat('png');
+
         $png = $image->getImageBlob();
+
         $image->clear();
         $image->destroy();
-        return $png;
+
+        return response(
+            $png,
+            200,
+            [
+                'Content-Type' => 'image/png',
+                'Content-Disposition' => 'attachment; filename="convention.png"'
+            ]
+        );
     }
 }
